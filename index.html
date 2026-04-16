@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Modern Minesweeper - Deadly Accuracy</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .grid-container { width: fit-content; }
+        .cell { transition: all 0.15s ease; }
+        .animate-bounce-custom { animation: bounce 1s infinite; }
+        @keyframes bounce {
+            0%, 100% { transform: translateY(-5%); animation-timing-function: cubic-bezier(0.8,0,1,1); }
+            50% { transform: translateY(0); animation-timing-function: cubic-bezier(0,0,0.2,1); }
+        }
+    </style>
+</head>
+<body class="bg-[#0f172a] text-slate-200 min-h-screen flex flex-col items-center justify-center p-4">
+
+    <!-- Game Header -->
+    <div class="w-full max-w-2xl bg-slate-900/80 border border-slate-800 p-6 rounded-3xl shadow-2xl mb-6">
+        <div class="flex flex-col md:flex-row justify-between items-center gap-6">
+            <div class="flex items-center gap-4">
+                <div class="bg-orange-500 p-3 rounded-2xl shadow-lg shadow-orange-900/20">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-white"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m12 8 2 2-2 2-2-2Z"/><path d="M12 12v6"/></svg>
+                </div>
+                <div>
+                    <h1 class="text-2xl font-black tracking-tighter text-white uppercase">Minesweeper</h1>
+                    <p class="text-xs text-orange-400 font-bold uppercase tracking-widest">Deadly Accuracy Mode</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-6 bg-slate-950 px-6 py-3 rounded-2xl border border-white/5">
+                <div class="flex flex-col items-center">
+                    <span class="text-[10px] text-slate-500 uppercase font-bold tracking-tighter">Left Mines</span>
+                    <span id="mine-count" class="text-xl font-mono font-bold text-orange-500">010</span>
+                </div>
+                <div class="w-px h-8 bg-slate-800"></div>
+                <div class="flex flex-col items-center">
+                    <span class="text-[10px] text-slate-500 uppercase font-bold tracking-tighter">Time</span>
+                    <span id="timer" class="text-xl font-mono font-bold text-blue-400">000</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Level Selector -->
+        <div class="flex gap-2 mt-6">
+            <button onclick="changeLevel('BEGINNER')" class="level-btn flex-1 py-2 px-4 rounded-xl text-xs font-black transition-all border bg-orange-500 text-white border-orange-400" id="btn-BEGINNER">초급</button>
+            <button onclick="changeLevel('INTERMEDIATE')" class="level-btn flex-1 py-2 px-4 rounded-xl text-xs font-black transition-all border bg-slate-800 text-slate-400 border-transparent hover:bg-slate-700" id="btn-INTERMEDIATE">중급</button>
+            <button onclick="changeLevel('EXPERT')" class="level-btn flex-1 py-2 px-4 rounded-xl text-xs font-black transition-all border bg-slate-800 text-slate-400 border-transparent hover:bg-slate-700" id="btn-EXPERT">고급</button>
+        </div>
+    </div>
+
+    <!-- Grid Container -->
+    <div class="relative group p-4 bg-slate-900 rounded-3xl border border-slate-800 shadow-inner overflow-auto max-w-full">
+        <div id="grid" class="grid gap-1 mx-auto grid-container"></div>
+
+        <!-- Overlay for Win/Loss -->
+        <div id="overlay" class="hidden absolute inset-0 bg-slate-950/80 backdrop-blur-sm flex flex-col items-center justify-center rounded-3xl animate-in fade-in duration-500 z-50">
+            <div id="overlay-icon-container" class="p-4 rounded-full mb-4 shadow-xl"></div>
+            <h2 id="overlay-title" class="text-3xl font-black text-white mb-2 uppercase tracking-tighter"></h2>
+            <p id="overlay-desc" class="text-slate-400 mb-6 font-bold text-center px-4"></p>
+            <button onclick="resetGame()" class="bg-orange-500 hover:bg-orange-600 text-white font-black px-8 py-3 rounded-2xl flex items-center gap-3 transition-all active:scale-95 shadow-lg shadow-orange-900/20">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+                다시 시도하기
+            </button>
+        </div>
+    </div>
+
+    <!-- Instructions -->
+    <div class="mt-8 flex flex-col items-center gap-2 text-[10px] text-slate-500 font-bold uppercase tracking-[0.2em]">
+        <div class="flex gap-8">
+            <div class="flex items-center gap-2">
+                <div class="w-2 h-2 bg-blue-400 rounded-full"></div> Left Click: Reveal
+            </div>
+            <div class="flex items-center gap-2">
+                <div class="w-2 h-2 bg-red-400 rounded-full"></div> Right Click: Target Mine
+            </div>
+        </div>
+        <p class="text-orange-500 mt-2 italic">* 주의: 잘못된 우클릭은 즉시 패배로 이어집니다!</p>
+    </div>
+
+    <footer class="mt-12 text-slate-700 text-[10px] tracking-widest uppercase font-black">
+        Modern MineSweeper HTML • Tactical Defense
+    </footer>
+
+    <script>
+        const LEVELS = {
+            BEGINNER: { rows: 9, cols: 9, mines: 10, label: '초급' },
+            INTERMEDIATE: { rows: 16, cols: 16, mines: 40, label: '중급' },
+            EXPERT: { rows: 16, cols: 30, mines: 99, label: '고급' }
+        };
+
+        let currentLevel = LEVELS.BEGINNER;
+        let grid = [];
+        let gameState = 'ready';
+        let remainingMines = 0;
+        let seconds = 0;
+        let timerInterval = null;
+
+        const gridEl = document.getElementById('grid');
+        const mineCountEl = document.getElementById('mine-count');
+        const timerEl = document.getElementById('timer');
+        const overlay = document.getElementById('overlay');
+
+        function initGame() {
+            gameState = 'ready';
+            seconds = 0;
+            remainingMines = currentLevel.mines;
+            clearInterval(timerInterval);
+            timerEl.textContent = '000';
+            mineCountEl.textContent = String(remainingMines).padStart(3, '0');
+            overlay.classList.add('hidden');
+            
+            grid = Array(currentLevel.rows).fill(null).map((_, r) => 
+                Array(currentLevel.cols).fill(null).map((_, c) => ({
+                    r, c,
+                    isMine: false,
+                    isRevealed: false,
+                    isFlagged: false,
+                    neighborMines: 0
+                }))
+            );
+            
+            render();
+        }
+
+        function render() {
+            gridEl.style.gridTemplateColumns = `repeat(${currentLevel.cols}, minmax(0, 1fr))`;
+            gridEl.innerHTML = '';
+            
+            grid.forEach((row, r) => {
+                row.forEach((cell, c) => {
+                    const cellEl = document.createElement('div');
+                    cellEl.className = `w-8 h-8 sm:w-10 sm:h-10 flex items-center justify-center text-sm sm:text-lg font-black cursor-pointer rounded-lg select-none cell`;
+                    
+                    if (cell.isRevealed || cell.isFlagged) {
+                        if (cell.isMine) {
+                            cellEl.classList.add('bg-red-500/20', 'text-red-500', 'border', 'border-red-500/50');
+                            cellEl.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="${cell.isFlagged ? 'animate-bounce-custom' : ''}"><circle cx="12" cy="12" r="10"/><path d="m13 13-3-3"/><path d="m14 10-4 4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="M20 12h2"/><path d="M2 12h2"/><path d="m19 19-1.5-1.5"/><path d="M19 5 17.5 6.5"/><path d="m5 19 1.5-1.5"/><path d="M5 5 6.5 6.5"/></svg>`;
+                        } else {
+                            cellEl.classList.add('bg-slate-800', 'text-blue-400', 'shadow-inner');
+                            cellEl.textContent = cell.neighborMines || '';
+                        }
+                    } else {
+                        cellEl.classList.add('bg-slate-700', 'hover:bg-slate-600', 'shadow-[inset_0_2px_4px_rgba(255,255,255,0.05)]');
+                    }
+
+                    cellEl.onclick = () => revealCell(r, c);
+                    cellEl.oncontextmenu = (e) => handleRightClick(e, r, c);
+                    gridEl.appendChild(cellEl);
+                });
+            });
+        }
+
+        function placeMines(startR, startC) {
+            let placed = 0;
+            while (placed < currentLevel.mines) {
+                const r = Math.floor(Math.random() * currentLevel.rows);
+                const c = Math.floor(Math.random() * currentLevel.cols);
+                if ((r !== startR || c !== startC) && !grid[r][c].isMine) {
+                    grid[r][c].isMine = true;
+                    placed++;
+                }
+            }
+
+            for (let r = 0; r < currentLevel.rows; r++) {
+                for (let c = 0; c < currentLevel.cols; c++) {
+                    if (!grid[r][c].isMine) {
+                        let count = 0;
+                        for (let i = -1; i <= 1; i++) {
+                            for (let j = -1; j <= 1; j++) {
+                                if (grid[r + i]?.[c + j]?.isMine) count++;
+                            }
+                        }
+                        grid[r][c].neighborMines = count;
+                    }
+                }
+            }
+        }
+
+        function startTimer() {
+            if (timerInterval) return;
+            timerInterval = setInterval(() => {
+                seconds++;
+                timerEl.textContent = String(seconds).padStart(3, '0');
+            }, 1000);
+        }
+
+        function revealCell(r, c) {
+            if (gameState === 'won' || gameState === 'lost' || grid[r][c].isFlagged || grid[r][c].isRevealed) return;
+
+            if (gameState === 'ready') {
+                placeMines(r, c);
+                gameState = 'playing';
+                startTimer();
+            }
+
+            if (grid[r][c].isMine) {
+                gameOver(false);
+                return;
+            }
+
+            const floodFill = (row, col) => {
+                if (row < 0 || row >= currentLevel.rows || col < 0 || col >= currentLevel.cols) return;
+                if (grid[row][col].isRevealed || grid[row][col].isMine || grid[row][col].isFlagged) return;
+
+                grid[row][col].isRevealed = true;
+                if (grid[row][col].neighborMines === 0) {
+                    for (let i = -1; i <= 1; i++) {
+                        for (let j = -1; j <= 1; j++) {
+                            floodFill(row + i, col + j);
+                        }
+                    }
+                }
+            };
+
+            floodFill(r, c);
+            render();
+            checkWin();
+        }
+
+        function handleRightClick(e, r, c) {
+            e.preventDefault();
+            if (gameState !== 'playing' && gameState !== 'ready') return;
+            if (grid[r][c].isRevealed || grid[r][c].isFlagged) return;
+
+            if (gameState === 'ready') {
+                placeMines(r, c);
+                gameState = 'playing';
+                startTimer();
+            }
+
+            if (grid[r][c].isMine) {
+                grid[r][c].isFlagged = true;
+                remainingMines--;
+                mineCountEl.textContent = String(Math.max(0, remainingMines)).padStart(3, '0');
+                render();
+                checkWin();
+            } else {
+                gameOver(false);
+            }
+        }
+
+        function checkWin() {
+            const hasWon = grid.every(row => 
+                row.every(cell => (cell.isMine && cell.isFlagged) || (!cell.isMine && cell.isRevealed))
+            );
+            if (hasWon) gameOver(true);
+        }
+
+        function gameOver(isWin) {
+            gameState = isWin ? 'won' : 'lost';
+            clearInterval(timerInterval);
+            timerInterval = null;
+
+            grid.forEach(row => row.forEach(cell => {
+                if (cell.isMine) cell.isRevealed = true;
+            }));
+            render();
+
+            const iconContainer = document.getElementById('overlay-icon-container');
+            const title = document.getElementById('overlay-title');
+            const desc = document.getElementById('overlay-desc');
+
+            if (isWin) {
+                iconContainer.className = 'p-4 rounded-full mb-4 shadow-xl bg-yellow-500 shadow-yellow-900/40';
+                iconContainer.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>`;
+                title.textContent = "Perfect Clear";
+                desc.textContent = "모든 지뢰를 정확히 찾아냈습니다!";
+            } else {
+                iconContainer.className = 'p-4 rounded-full mb-4 shadow-xl bg-red-600 shadow-red-900/40';
+                iconContainer.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m12 8 2 2-2 2-2-2Z"/><path d="M12 12v6"/></svg>`;
+                title.textContent = "Explosion";
+                desc.textContent = "잘못된 위치를 지목했거나 지뢰를 밟았습니다!";
+            }
+            overlay.classList.remove('hidden');
+        }
+
+        function changeLevel(levelKey) {
+            currentLevel = LEVELS[levelKey];
+            document.querySelectorAll('.level-btn').forEach(btn => {
+                btn.className = 'level-btn flex-1 py-2 px-4 rounded-xl text-xs font-black transition-all border bg-slate-800 text-slate-400 border-transparent hover:bg-slate-700';
+            });
+            document.getElementById(`btn-${levelKey}`).className = 'level-btn flex-1 py-2 px-4 rounded-xl text-xs font-black transition-all border bg-orange-500 text-white border-orange-400';
+            initGame();
+        }
+
+        function resetGame() {
+            initGame();
+        }
+
+        // Prevent default context menu
+        window.addEventListener('contextmenu', e => e.preventDefault());
+
+        // Start
+        initGame();
+    </script>
+</body>
+</html>
